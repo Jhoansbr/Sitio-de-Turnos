@@ -1,0 +1,95 @@
+// Schema de la base de datos - Sistema de Turnos
+// Todo cuelga de "Business" para soportar multi-tenant en el futuro
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// El negocio (peluquería, consultorio, taller, etc.)
+model Business {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  phone     String?
+  logoUrl   String?
+  color     String?  @default("#4f46e5")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Horario de atención (simplificado: hora de apertura y cierre en formato "HH:mm")
+  openTime  String @default("09:00")
+  closeTime String @default("18:00")
+
+  clients  Client[]
+  services Service[]
+  appointments Appointment[]
+
+  @@map("businesses")
+}
+
+// Clientes del negocio (los clientes del cliente, no confundir con el dueño del negocio)
+model Client {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  name  String
+  phone String
+  email String?
+  notes String?
+
+  appointments Appointment[]
+
+  createdAt DateTime @default(now())
+
+  @@index([businessId])
+  @@map("clients")
+}
+
+// Servicios que ofrece el negocio (corte, consulta, etc.)
+model Service {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  name            String
+  durationMinutes Int
+  price           Float
+
+  appointments Appointment[]
+
+  createdAt DateTime @default(now())
+
+  @@index([businessId])
+  @@map("services")
+}
+
+// Citas/turnos
+model Appointment {
+  id         String   @id @default(uuid())
+  businessId String
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  clientId String
+  client   Client @relation(fields: [clientId], references: [id])
+
+  serviceId String
+  service   Service @relation(fields: [serviceId], references: [id])
+
+  startTime DateTime
+  endTime   DateTime
+
+  status String @default("confirmed") // confirmed | cancelled | completed
+
+  createdAt DateTime @default(now())
+
+  @@index([businessId])
+  @@index([startTime])
+  @@map("appointments")
+}
